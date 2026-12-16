@@ -3,6 +3,14 @@
 [![Checks](https://github.com/martinszuc/anonymizer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/martinszuc/anonymizer/actions/workflows/ci.yml)
 [![Window tour](https://github.com/martinszuc/anonymizer/actions/workflows/window-tour.yml/badge.svg?branch=main)](https://github.com/martinszuc/anonymizer/actions/workflows/window-tour.yml)
 
+<p align="center">
+  <img src="docs/images/review-window.png" alt="Review window: detected personal data on a Czech invoice, each finding with a toggle" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/images/redaction-preview.png" alt="Preview of the redacted copy: the same invoice with opaque black boxes" width="100%">
+</p>
+
 Local-only tool that detects and redacts personal data in scanned and electronic documents.
 
 Pipeline: ingest (PDF text layer or OCR) → entity detection (rules + NER) → human review → redaction.

@@ -148,8 +148,11 @@ uv run poe test            # pytest only
 uv run poe dev             # review window with Vite hot reload (installs the frontend, --built builds it)
 ```
 
-`poe check` must pass before committing; it runs every step and fails at the end, so one
-run lists all problems. Tasks live in `[tool.poe.tasks]` and CI calls the same tasks, so
+`poe check` must pass once on the branch tip before opening a PR (not per commit) when the
+change touches `packages/`, `experiments/`, `benchmark/` or `scripts/`; it runs every step
+and fails at the end, so one run lists all problems. Skip it for changes to docs, the
+README or other non-code files only. Frontend-only changes need `npm run check` and
+`npm test` in `packages/ui/frontend/` instead. Tasks live in `[tool.poe.tasks]` and CI calls the same tasks, so
 thresholds (93 % overall coverage, 95 % for `redact/`) are defined once in `pyproject.toml`.
 Ruff runs from `uv.lock` everywhere; pre-commit does not pin its own ruff version.
 

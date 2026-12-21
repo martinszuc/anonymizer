@@ -26,6 +26,9 @@ ner = ["anonymizer-core[ner]"]
 # Fine-tuning a name model (`python -m experiments train`): gliner's Trainer is
 # transformers' Trainer, which needs accelerate.
 train = ["anonymizer-core[ner]", "accelerate>=1.1"]
+# A local language model asked about findings (experiments/checker.py); MIT, built
+# from source for the machine's GPU (needs a C++ compiler and CMake).
+llm = ["llama-cpp-python>=0.3.38"]
 ocr-onnxtr = ["anonymizer-core[ocr-onnxtr]"]
 ocr-kraken = ["anonymizer-core[ocr-kraken]"]
 benchmark = ["matplotlib>=3.9"]

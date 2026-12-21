@@ -24,6 +24,7 @@ from anonymizer.core.detect.nametag import SentenceSplitter
 from anonymizer.core.resources import Catalog, load_catalog
 from anonymizer.core.types import EntityType
 
+from experiments.checker import Checker, CheckerTally, Judge, corpus_checker, judge_loader
 from experiments.config import RunConfig
 from experiments.datasets import Corpus, dataset_version, load_corpus
 from experiments.metrics import (
@@ -73,6 +74,7 @@ def run(
     cache_dir: Path,
     load_model: Callable[..., Any] | None = None,
     load_splitter: Callable[[str], SentenceSplitter] | None = None,
+    load_judge: Callable[[str], Judge] | None = None,
     progress: Progress = lambda _: None,
     limit: int | None = None,
     device: str = "cpu",
@@ -89,10 +91,12 @@ def run(
             `resource_root` by default.
         load_splitter: Returns a NameTag model's sentence splitter by catalog
             id; from the same files by default.
+        load_judge: Returns the language model of a system's checker by
+            catalog id; from its stored file by default.
         progress: Told what is running (no corpus text).
         limit: Score only the first documents of each split, for a quick
             look; recorded in the results.
-        device: Where GLiNER predicts (`DEVICES`); its output is cached per
+        device: Where GLiNER and a checker predict (`DEVICES`); their output is cached per
             device (`systems.cache_path`) and the results record it.
 
     Returns:
@@ -106,6 +110,7 @@ def run(
     catalog = load_catalog(root=resource_root)
     load_model = once(load_model or model_loader(resource_root, catalog, device))
     load_splitter = once(load_splitter or splitter_loader(resource_root, catalog))
+    load_judge = once(load_judge or judge_loader(resource_root, catalog, device))
     corpora: dict[str, Any] = {}
     for reference in config.datasets:
         corpus = load_corpus(reference.id, reference.split, resource_root, reference.text, limit)
@@ -113,7 +118,20 @@ def run(
         models = corpus_models(
             config, corpus, cache_dir, load_model, load_splitter, catalog, device
         )
-        corpora[corpus.key] = _run_corpus(config, corpus, models, progress)
+        checkers = {
+            model_id: corpus_checker(
+                model_id,
+                corpus.dataset,
+                corpus.version,
+                corpus.split,
+                cache_dir,
+                load_judge,
+                catalog,
+                device,
+            )
+            for model_id in {system.checker for system in config.systems if system.checker}
+        }
+        corpora[corpus.key] = _run_corpus(config, corpus, models, checkers, progress)
         if config.replicates:
             corpora[corpus.key]["seeds"] = summarize(
                 corpora[corpus.key], config.replicates, config.compare
@@ -220,6 +238,7 @@ def _run_corpus(
     config: RunConfig,
     corpus: Corpus,
     models: dict[ModelKey, NameModel],
+    checkers: dict[str, Checker],
     progress: Progress,
 ) -> dict[str, Any]:
     types = scored_types(config, corpus)
@@ -232,7 +251,8 @@ def _run_corpus(
         started = time.perf_counter()
         used = system_models(system, models)
         before = {model_id: (model.hits, model.misses) for model_id, model in used.items()}
-        counts, coverage, details = _run_system(system, corpus, types, used, draws)
+        checker = checkers[system.checker] if system.checker else None
+        counts, coverage, details = _run_system(system, corpus, types, used, checker, draws)
         per_system[system.name] = counts
         coverage_per_system[system.name] = coverage
         details["seconds"] = round(time.perf_counter() - started, 2)
@@ -284,6 +304,7 @@ def _run_system(
     corpus: Corpus,
     types: frozenset[EntityType],
     models: dict[str, NameModel],
+    checker: Checker | None,
     draws: Sequence[Sequence[int]],
 ) -> tuple[dict[tuple[str, str], list[Counts]], dict[str, list[Coverage]], dict[str, Any]]:
     counts: dict[tuple[str, str], list[Counts]] = {}
@@ -291,8 +312,11 @@ def _run_system(
     tally = PhenomenonTally(corpus) if corpus.tagged else None
     unscored: Counter[str] = Counter()
     languages: Counter[str] = Counter()
+    checked = CheckerTally()
     for gold in corpus.documents:
         detect(system, gold.document, corpus.language, models)
+        if checker is not None:
+            checker.check(gold.document, gold.gold, system.checker_threshold, checked)
         found = gold.document.entities
         for key, value in document_counts(found, gold.gold, types).items():
             counts.setdefault(key, []).append(value)
@@ -308,6 +332,11 @@ def _run_system(
         "languages": dict(languages.most_common()),
         "unscored_predictions": dict(unscored.most_common()),
     }
+    if checker is not None:
+        details["checker"] = {
+            "threshold": system.checker_threshold,
+            **checked.to_dict(),
+        }
     if tally is not None:
         details["phenomena"] = tally.results(draws)
     return counts, coverage, details

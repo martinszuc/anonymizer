@@ -137,6 +137,9 @@ class SystemConfig:
         tagset: The tagset the system's NameTag models answer in (`conll`,
             `uner`, `onto`; a multitagset model only); `None` for the
             model's default.
+        checker: The catalog id of a language model asked about every person
+            finding (`checker.py`); `None` for no check.
+        checker_threshold: The lowest score a checked finding is kept with.
     """
 
     name: str
@@ -151,6 +154,8 @@ class SystemConfig:
     engines: tuple[str, ...] = ()
     model_thresholds: Mapping[str, float] = field(default_factory=dict)
     tagset: str | None = None
+    checker: str | None = None
+    checker_threshold: float = 0.5
 
     @property
     def model_names(self) -> tuple[str, ...]:
@@ -217,6 +222,9 @@ class SystemConfig:
             described["tagset"] = self.tagset
         if self.model_names:
             described["names_only"] = self.names_only
+        if self.checker is not None:
+            described["checker"] = self.checker
+            described["checker_threshold"] = self.checker_threshold
         return described
 
 
@@ -238,6 +246,8 @@ _SYSTEM_KEYS = frozenset(
         "propagate",
         "language",
         "tagset",
+        "checker",
+        "checker_threshold",
     }
 )
 
@@ -296,6 +306,7 @@ def parse_system(
     if tagset is not None and NAMETAG_ENGINE not in engines:
         msg = f"system {name!r}: a tagset needs a NameTag 3 model"
         raise ValueError(msg)
+    checker, checker_threshold = _parse_checker(name, table, catalog)
     labels = {
         str(label): EntityType(kind)
         for label, kind in dict(table.get("labels", DEFAULT_LABELS)).items()
@@ -313,7 +324,33 @@ def parse_system(
         engines=engines,
         model_thresholds=model_thresholds,
         tagset=tagset,
+        checker=checker,
+        checker_threshold=checker_threshold,
     )
+
+
+def _parse_checker(
+    system: str, table: Mapping[str, Any], catalog: Catalog
+) -> tuple[str | None, float]:
+    """Read a system's checker and its threshold."""
+    threshold = float(table.get("checker_threshold", 0.5))
+    if not 0.0 <= threshold <= 1.0:
+        msg = f"system {system!r}: checker_threshold must lie in [0, 1]"
+        raise ValueError(msg)
+    if "checker" not in table:
+        if "checker_threshold" in table:
+            msg = f"system {system!r}: checker_threshold needs a checker"
+            raise ValueError(msg)
+        return None, threshold
+    checker = str(table["checker"])
+    try:
+        uses = catalog[checker].uses
+    except KeyError:
+        uses = ()
+    if "checker" not in uses:
+        msg = f"system {system!r}: {checker!r} is not a checker in the catalog"
+        raise ValueError(msg)
+    return checker, threshold
 
 
 def _model_thresholds(
@@ -718,7 +755,7 @@ def model_versions(
     return {
         resource.id: resource.version
         for system in systems
-        for model_id in system.model_ids
+        for model_id in (*system.model_ids, *([system.checker] if system.checker else []))
         for resource in catalog.with_requirements(model_id)
     }
 

@@ -286,6 +286,27 @@ Changing a template, a name or a value list changes the documents: bump
 and record why in the journal. After the final test has read `test`, it is
 never changed again.
 
+## A language model as checker
+
+A system with `checker = "<catalog id>"` asks a local language model about
+every person finding, in 300 characters of context on each side, and takes out
+those scored under `checker_threshold` (default 0.5). The score is the
+probability of "yes" against "no" as the first token of the answer
+(`checker.py`), so several thresholds read the same cached answers. The results
+count, per system and corpus, the false alarms and the real names rejected
+(*Language model check*): the same counts say what only flagging the findings
+would have pointed a reviewer at.
+
+```sh
+uv sync --all-packages --group ner --group llm   # builds llama.cpp for this machine
+uv run python scripts/download.py fetch gemma-4-31b-it-q4   # 17.65 GB
+uv run python -m experiments run --config experiments/configs/llm-checker-dev.toml --device mps
+```
+
+`--device mps` or `cuda` puts the language model on the GPU with the span
+models; on the CPU it runs, slowly. The error analysis (`errors`) refuses a
+system with a checker.
+
 ## FUNSD scans
 
 `python -m experiments funsd --work outputs/funsd --engines onnxtr,kraken` reads

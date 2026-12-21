@@ -8,7 +8,8 @@
 #   id          stable name; the files land in models/<id>/ or data/<id>/
 #   kind        "model" or "dataset"
 #   uses        what it serves: ner, tokenizer, ocr-detection, ocr-recognition,
-#               ocr-layout, benchmark, training
+#               ocr-layout, benchmark, training, checker (a language model asked
+#               about findings, experiments/checker.py)
 #   engine      the package that consumes a model (gliner, easyocr, ...)
 #   version     the source's own immutable pin: a commit, or a repository handle
 #   licence     SPDX identifier where one exists
@@ -643,3 +644,24 @@ url = "https://codeload.github.com/SlavicNLP/SlavicNER/zip/2c72947c4d85df156537f
 size = 14943688
 sha256 = "4540fc95f23bffecf625c8a5a5aa0dde1596ddc7df045787fe014219897d8416"
 unpack = "zip"
+
+[[resource]]
+id = "gemma-4-31b-it-q4"
+name = "Gemma 4 31B instruction-tuned, 4-bit (QAT)"
+kind = "model"
+uses = ["checker"]
+engine = "llama.cpp"
+source = "https://huggingface.co/google/gemma-4-31B-it-qat-q4_0-gguf"
+version = "59dde24573e7e61570dba08b18a2e1fe246955ed"
+licence = "Apache-2.0"
+languages = ["mul"]
+notes = """
+Google's own 4-bit file, trained with quantization in mind; the text model only, \
+without the image projector the source also holds. Experiments only: asked whether \
+a finding names a person. The checksum is the Git LFS object id."""
+
+[[resource.files]]
+path = "gemma-4-31B_q4_0-it.gguf"
+url = "https://huggingface.co/google/gemma-4-31B-it-qat-q4_0-gguf/resolve/59dde24573e7e61570dba08b18a2e1fe246955ed/gemma-4-31B_q4_0-it.gguf"
+size = 17651001568
+sha256 = "179cfb99212709597eae5929112cfca677e1bbf566178b479ae1da0c4772874b"

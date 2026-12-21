@@ -29,6 +29,20 @@ _COVERAGE_NOTE = (
     "characters of text."
 )
 _COVERAGE_HEADINGS = ("type", "system", "residual", "hidden whole", "over / 1k", "hidden / gold")
+_CHECKER_TITLE = "Language model check"
+_CHECKER_NOTE = (
+    "Person findings the language model was asked about. Rejected findings are taken out "
+    "before scoring; a rejected name overlaps the gold. Lowest answered: the smallest "
+    "probability given to yes and no together. Seconds are model time, also for cached answers."
+)
+_CHECKER_HEADINGS = (
+    "system",
+    "threshold",
+    "false alarms rejected",
+    "names rejected",
+    "lowest answered",
+    "seconds",
+)
 _COVERAGE_DIGITS = {"residual": 3, "hidden_whole": 3, "over_redaction": 1}
 
 
@@ -52,6 +66,11 @@ def markdown(results: dict[str, Any]) -> str:
         if _has_coverage(corpus):
             lines += [f"### {_COVERAGE_TITLE}", "", _COVERAGE_NOTE, ""]
             lines += _table(_COVERAGE_HEADINGS, list(_coverage_rows(corpus)))
+            lines.append("")
+        checked = list(_checker_rows(corpus))
+        if checked:
+            lines += [f"### {_CHECKER_TITLE}", "", _CHECKER_NOTE, ""]
+            lines += _table(_CHECKER_HEADINGS, checked)
             lines.append("")
         lines += seed_lines(corpus)
         for comparison in corpus["comparisons"]:
@@ -136,6 +155,23 @@ def _coverage_rows(corpus: dict[str, Any]) -> Iterator[list[str]]:
                 ),
                 f"{counts['hidden_items']} / {counts['gold_items']}",
             ]
+
+
+def _checker_rows(corpus: dict[str, Any]) -> Iterator[list[str]]:
+    for name, system in corpus["systems"].items():
+        if "checker" not in system:
+            continue
+        checked = system["checker"]
+        alarms = checked["kept_alarms"] + checked["rejected_alarms"]
+        names = checked["kept_names"] + checked["rejected_names"]
+        yield [
+            name,
+            f"{checked['threshold']:g}",
+            f"{checked['rejected_alarms']} / {alarms}",
+            f"{checked['rejected_names']} / {names}",
+            _number(checked["lowest_answered"]),
+            f"{checked['seconds']:g}",
+        ]
 
 
 def _coverage_difference_rows(differences: dict[str, Any]) -> Iterator[list[str]]:

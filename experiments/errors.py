@@ -628,10 +628,13 @@ def analyse(
         corpus and system (empty unless asked for; never part of the results).
 
     Raises:
-        ValueError: If the device is unknown.
+        ValueError: If the device is unknown or a system has a checker.
         RuntimeError: If torch cannot reach it; before any data is read.
     """
     check_device(device)
+    if any(system.checker for system in config.systems):
+        msg = "the error analysis does not run a checker; leave those systems out"
+        raise ValueError(msg)
     catalog = load_catalog(root=resource_root)
     load_model = once(load_model or model_loader(resource_root, catalog, device))
     load_splitter = once(load_splitter or splitter_loader(resource_root, catalog))

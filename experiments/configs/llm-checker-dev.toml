@@ -1,0 +1,61 @@
+name = "llm-checker-dev"
+description = """
+A local language model as a second opinion on the final model's person findings, on
+development data only. Gemma 4 31B (4-bit), untrained for the task, reads every finding of
+the union of XLM-R and GLiNER focal in its context and says how likely it names a person;
+findings under the threshold are taken out. The threshold 0.5 is the one fixed before any
+answer was seen; 0.1 and 0.9 show how the outcome moves and are read from the same answers.
+XLM-R alone and NameTag 3 are there for comparison. REDACT leaves some names unmarked, so
+its false alarms include real names."""
+stage = "dev"
+seed = 20261010
+resamples = 1000
+types = ["person"]
+compare = [
+    ["rules+xlmr|focal-more", "rules+xlmr|focal-more+gemma"],
+    ["rules+xlmr-cs-sk-ce-more", "rules+xlmr|focal-more+gemma"],
+    ["rules+nametag-multi", "rules+xlmr|focal-more+gemma"],
+]
+
+[[datasets]]
+id = "cnec-2.0"
+split = "dtest"
+
+[[datasets]]
+id = "uner-sk-snk"
+split = "dev"
+
+[[datasets]]
+id = "wikigoldsk"
+split = "dev"
+
+[[datasets]]
+id = "redact"
+split = "sample"
+
+[systems."rules+nametag-multi"]
+model = "nametag3-multilingual-260521"
+
+[systems."rules+xlmr-cs-sk-ce-more"]
+model = "xlmr-cs-sk-ce-more"
+
+[systems."rules+xlmr|focal-more"]
+model = ["xlmr-cs-sk-ce-more", "gliner-cs-sk-focal-more"]
+combine = "union"
+
+[systems."rules+xlmr|focal-more+gemma"]
+model = ["xlmr-cs-sk-ce-more", "gliner-cs-sk-focal-more"]
+combine = "union"
+checker = "gemma-4-31b-it-q4"
+
+[systems."rules+xlmr|focal-more+gemma@0.1"]
+model = ["xlmr-cs-sk-ce-more", "gliner-cs-sk-focal-more"]
+combine = "union"
+checker = "gemma-4-31b-it-q4"
+checker_threshold = 0.1
+
+[systems."rules+xlmr|focal-more+gemma@0.9"]
+model = ["xlmr-cs-sk-ce-more", "gliner-cs-sk-focal-more"]
+combine = "union"
+checker = "gemma-4-31b-it-q4"
+checker_threshold = 0.9

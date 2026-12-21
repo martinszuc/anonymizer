@@ -52,7 +52,16 @@ TRAINED_CATALOG = "trained.json"
 """A storage root's catalog of models trained on this machine, in its `models/` folder."""
 
 USES = frozenset(
-    {"ner", "tokenizer", "ocr-detection", "ocr-recognition", "ocr-layout", "benchmark", "training"}
+    {
+        "ner",
+        "tokenizer",
+        "ocr-detection",
+        "ocr-recognition",
+        "ocr-layout",
+        "benchmark",
+        "training",
+        "checker",
+    }
 )
 DIGEST_ALGORITHMS = frozenset({"md5", "git-sha1"})
 UNPACK_FORMATS = frozenset({"zip"})

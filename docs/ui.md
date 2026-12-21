@@ -20,7 +20,8 @@ photos and scanned images (JPEG, PNG, TIFF), which are read as PDFs with OCR:
   to the next PDF (language: Auto, the default,
   recognised from the text after reading, falling back to every rule when
   unclear; All; or one with its own rules; the name model on or off, and
-  which one when the catalog has several; scanned pages on or off, and the
+  which one when the catalog has several (more than three fold into a
+  scrolling list under a row naming the chosen one); scanned pages on or off, and the
   OCR engine; marking repeats), the models' states (ready, not installed,
   files missing with the fetch command). The options are kept in the
   settings file as the reviewer leaves them and restored on the next start

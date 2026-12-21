@@ -33,6 +33,7 @@ if [ -n "${LLM:-}" ]; then
     source /etc/profile
     module load cuda/13.3.0
     set -u
+    source "$REPO/scripts/metacentrum/env.sh"  # /etc/profile resets PATH and umask
     export CMAKE_ARGS="-DGGML_CUDA=ON -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DCMAKE_CUDA_ARCHITECTURES=80;89 -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON"
     export CMAKE_BUILD_PARALLEL_LEVEL=8
 fi

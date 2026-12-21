@@ -3,7 +3,9 @@
 
 # One storage holds everything; a frontend's own home (`~`) differs per frontend.
 STORE=${STORE:-/storage/budejovice1/home/$USER}
-REPO=$STORE/anonymizer   # the git checkout and its .venv: code only
+# The git checkout and its .venv: code only. The one these scripts belong to, so
+# a branch can have a checkout of its own beside the main one.
+REPO=${REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
 ROOT=$STORE/root         # the resource root: data/ and models/, never in git
 RESULTS=$STORE/results   # results/<name>.json and .md of every job
 LOGS=$STORE/logs         # the jobs' output

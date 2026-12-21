@@ -29,7 +29,7 @@ fi
 mkdir -p "$LOGS"
 for seed in "${seeds[@]}"; do
     name=$(basename "$config" .toml)${tag:+-$tag}
-    variables="STORE=$STORE,CONFIG=$config,TAG=$tag"
+    variables="STORE=$STORE,REPO=$REPO,CONFIG=$config,TAG=$tag"
     if [ "$seed" != base ]; then
         name+="-s$seed"
         variables+=",SEED=$seed"

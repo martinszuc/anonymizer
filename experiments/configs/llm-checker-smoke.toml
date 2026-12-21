@@ -1,0 +1,22 @@
+name = "llm-checker-smoke"
+description = """
+Trial of the language model checker on one small synthetic development sample: that the
+model loads on a GPU node, answers, and how long an answer takes. Not a result."""
+stage = "dev"
+seed = 20261010
+resamples = 50
+types = ["person"]
+compare = [["rules+xlmr|focal-more", "rules+xlmr|focal-more+gemma"]]
+
+[[datasets]]
+id = "redact"
+split = "sample"
+
+[systems."rules+xlmr|focal-more"]
+model = ["xlmr-cs-sk-ce-more", "gliner-cs-sk-focal-more"]
+combine = "union"
+
+[systems."rules+xlmr|focal-more+gemma"]
+model = ["xlmr-cs-sk-ce-more", "gliner-cs-sk-focal-more"]
+combine = "union"
+checker = "gemma-4-31b-it-q4"

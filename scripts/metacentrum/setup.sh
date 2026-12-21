@@ -1,6 +1,7 @@
 #!/bin/bash
 # Prepare MetaCentrum for training: folders, uv, and the checkout's train environment.
 # Run on a frontend after cloning, and again after every `git pull`.
+# LLM=1 adds llama.cpp for the language model checker, compiled for CUDA.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 
@@ -22,6 +23,28 @@ if [ "$(uv --version 2>/dev/null | cut -d' ' -f2)" != "$UV_VERSION" ]; then
 fi
 
 cd "$REPO"
-uv sync --locked --group train
+groups=(--group train)
+if [ -n "${LLM:-}" ]; then
+    groups+=(--group llm)
+    # Compiled here, run on other nodes: no instructions of this CPU
+    # (GGML_NATIVE), and the CUDA libraries found where the module keeps them.
+    # Code for sm_80 is translated by the driver on newer cards than sm_89.
+    set +u
+    source /etc/profile
+    module load cuda/13.3.0
+    set -u
+    export CMAKE_ARGS="-DGGML_CUDA=ON -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DCMAKE_CUDA_ARCHITECTURES=80;89 -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON"
+    export CMAKE_BUILD_PARALLEL_LEVEL=8
+fi
+uv sync --locked "${groups[@]}"
 uv run --no-sync python -c \
     "import torch; print('torch', torch.__version__, 'built for CUDA', torch.version.cuda)"
+if [ -n "${LLM:-}" ]; then
+    # A frontend has no GPU: this checks how it was built, not that it computes.
+    library=$(find .venv -name 'libggml-cuda.so' | head -1)
+    if [ -z "$library" ] || ldd "$library" | grep "not found"; then
+        echo "llama.cpp was built without CUDA, or cannot find its libraries" >&2
+        exit 1
+    fi
+    echo "llama.cpp with CUDA: $library"
+fi

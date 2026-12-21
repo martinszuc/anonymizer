@@ -9,7 +9,7 @@
 # scratch as the resource root, then keeps the model in the storage's resource
 # root and the results in the storage's results folder.
 set -euo pipefail
-source "$STORE/anonymizer/scripts/metacentrum/env.sh"
+source "${REPO:-$STORE/anonymizer}/scripts/metacentrum/env.sh"
 trap 'clean_scratch' EXIT
 
 echo "job $PBS_JOBID on $(hostname -f): $CONFIG tag ${TAG:-none} seed ${SEED:-from the config}"

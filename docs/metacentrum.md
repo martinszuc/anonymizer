@@ -172,6 +172,27 @@ file already there is never replaced:
 scripts/metacentrum/pull-results.sh
 ```
 
+### The language model checker
+
+A config with a `checker` (`experiments/README.md`, *A language model as
+checker*) needs llama.cpp built for CUDA and the model in `root/models/`. A
+branch gets a checkout of its own, so the main one stays as it is; the scripts
+work on the checkout they belong to:
+
+```sh
+source /storage/budejovice1/home/xszum00/anonymizer/scripts/metacentrum/env.sh
+cd $REPO && git fetch && git worktree add $STORE/wt/llm-checker origin/feat/llm-checker
+cd $STORE/wt/llm-checker && unset REPO   # the scripts now find this checkout
+LLM=1 scripts/metacentrum/setup.sh
+uv run --no-sync python scripts/download.py --root $ROOT fetch gemma-4-31b-it-q4 --yes
+CLUSTER=any GPU_MEM=40gb WALLTIME=1:00:00 CACHE=$STORE/cache-smoke \
+    scripts/metacentrum/evaluate.sh experiments/configs/llm-checker-smoke.toml
+```
+
+The trial takes any free card and keeps its answers in a cache of its own. The
+real run is pinned to one cluster and uses the shared cache:
+`GPU_MEM=40gb scripts/metacentrum/evaluate.sh experiments/configs/llm-checker-dev.toml`.
+
 ## The final test
 
 Run once, when the author decided the model was chosen (JOURNAL.md; done on

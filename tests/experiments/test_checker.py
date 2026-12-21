@@ -226,8 +226,9 @@ def test_the_error_analysis_refuses_a_checker(resource_root: Path, tmp_path: Pat
         analyse(parse_config(_config()), resource_root=resource_root, cache_dir=tmp_path)
 
 
-def test_the_shipped_config_reads_development_data_only():
-    path = Path(__file__).parents[2] / "experiments/configs/llm-checker-dev.toml"
+@pytest.mark.parametrize("name", ["llm-checker-dev", "llm-checker-smoke"])
+def test_the_shipped_configs_read_development_data_only(name: str):
+    path = Path(__file__).parents[2] / f"experiments/configs/{name}.toml"
     text = path.read_text(encoding="utf-8")
     assert 'stage = "dev"' in text
     assert "etest" not in text

@@ -16,18 +16,22 @@
 # AFTER=<job id>[:<job id>...] makes the first wait for training jobs to succeed:
 # a model replaced while a run reads it would cache the new model's predictions
 # under the old model's version.
+# GPU_MEM (default 16gb) is the card memory to ask for: a config with the
+# language model checker needs 40gb.
+# CACHE replaces the shared prediction cache, so that a trial on whatever card is
+# free leaves no answers for the real run to read.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 
 if [ $# -lt 1 ]; then
-    sed -n '2,18p' "$0" >&2
+    sed -n '2,22p' "$0" >&2
     exit 2
 fi
 for config in "$@"; do
     require_config "$config"
 done
 cluster=${CLUSTER:-fobos}
-select="select=1:ncpus=4:ngpus=1:gpu_mem=16gb:mem=32gb"
+select="select=1:ncpus=4:ngpus=1:gpu_mem=${GPU_MEM:-16gb}:mem=32gb"
 if [ "$cluster" != any ]; then
     select+=":cluster=$cluster"
 fi
@@ -35,7 +39,7 @@ fi
 mkdir -p "$LOGS"
 depend=${AFTER:+afterok:$AFTER}
 for config in "$@"; do
-    job=$(qsub -N "$(basename "$config" .toml)${COMMAND:+-$COMMAND}" -v "STORE=$STORE,CONFIG=$config,COMMAND=${COMMAND:-run}" \
+    job=$(qsub -N "$(basename "$config" .toml)${COMMAND:+-$COMMAND}" -v "STORE=$STORE,REPO=$REPO,CONFIG=$config,COMMAND=${COMMAND:-run},CACHE=${CACHE:-}" \
         -l "$select" ${WALLTIME:+-l walltime=$WALLTIME} -o "$LOGS/" ${depend:+-W depend=$depend} \
         "$REPO/scripts/metacentrum/run.pbs")
     depend=afterany:$job

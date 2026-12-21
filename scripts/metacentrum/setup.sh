@@ -42,8 +42,9 @@ uv run --no-sync python -c \
     "import torch; print('torch', torch.__version__, 'built for CUDA', torch.version.cuda)"
 if [ -n "${LLM:-}" ]; then
     # A frontend has no GPU: this checks how it was built, not that it computes.
+    # libcuda belongs to the driver, which only GPU nodes have.
     library=$(find .venv -name 'libggml-cuda.so' | head -1)
-    if [ -z "$library" ] || ldd "$library" | grep "not found"; then
+    if [ -z "$library" ] || ldd "$library" | grep "not found" | grep -v 'libcuda\.so'; then
         echo "llama.cpp was built without CUDA, or cannot find its libraries" >&2
         exit 1
     fi

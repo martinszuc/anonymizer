@@ -287,14 +287,23 @@ const DEMO_MODELS: Record<string, DemoFeature> = {
 
 /**
  * The demo's name models: their name, title and feature. The second, a stand-in for a model
- * trained here, is offered with `?name_models=2`, so the choice between models shows.
+ * trained here, is offered with `?name_models=2`, so the choice between models shows; a
+ * higher number adds more, so the folded list shows.
  */
 function demoNameModels() {
   const models = [
     { name: "gliner-multi-v2.1", title: "GLiNER multilingual v2.1", feature: "names-gliner-multi-v2.1" },
     { name: "gliner-cs-demo", title: "Fine-tuned GLiNER (demo)", feature: "names-gliner-cs-demo" },
   ];
-  return new URLSearchParams(window.location.search).get("name_models") === "2" ? models : models.slice(0, 1);
+  const wanted = Number(new URLSearchParams(window.location.search).get("name_models") ?? 1);
+  for (let number = models.length + 1; number <= wanted; number += 1) {
+    models.push({
+      name: `gliner-demo-${number}`,
+      title: `Fine-tuned GLiNER, run ${number} (demo)`,
+      feature: "names-gliner-multi-v2.1",
+    });
+  }
+  return models.slice(0, Math.max(1, wanted));
 }
 
 /** The demo's OCR engines: their name, title and feature. */

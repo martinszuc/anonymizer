@@ -176,7 +176,10 @@ the row's text, `--space-3` apart, a hairline below. Each choice is a native
 radio (`accent-color: --accent`) beside the name (weight 500) and a one-line
 description in `--label-2`. One that cannot be used is disabled, its name in
 `--label-2`, with a second note saying why (not installed with its command in
-`--font-mono`, or model files missing).
+`--font-mono`, or model files missing). More than three choices fold: a row
+(`--fill`, `--control-height`, a chevron that rotates 90° when open, the group's
+name in `--label-2`, the chosen one's name on the right) opens the same radios in
+a `--fill` list that scrolls past 220 px, starting at the chosen one.
 
 **Task progress** (`TaskProgress`, while a PDF opens and while it exports). A status line (what is running
 now, weight 500; "3 of 12 pages" in `--label-2` on the right when the step

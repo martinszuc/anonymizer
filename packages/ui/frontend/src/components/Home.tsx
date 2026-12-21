@@ -1,6 +1,6 @@
-import { FileLock2, FileUp, Settings } from "lucide-react";
+import { ChevronRight, FileLock2, FileUp, Settings } from "lucide-react";
 import { motion } from "motion/react";
-import type { ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { gentle } from "../motion";
 import { shortcut } from "../platform";
@@ -202,10 +202,61 @@ interface ChoicesProps {
   onChoose: (name: string) => void;
 }
 
-/** OCR engines or name models to choose from, each with what it is for; one that cannot run says why. */
-function Choices({ label, group, choices, chosen, onChoose }: ChoicesProps) {
+/** Up to this many choices are listed at once; more fold under a row naming the chosen one. */
+const CHOICES_SHOWN = 3;
+
+/** OCR engines or name models to choose from: listed when few, folded into a scrolling list when many. */
+function Choices(props: ChoicesProps) {
+  if (props.choices.length <= CHOICES_SHOWN) {
+    return (
+      <div className="option-choices">
+        <ChoiceList {...props} />
+      </div>
+    );
+  }
+  return <FoldedChoices {...props} />;
+}
+
+/** The chosen one's name; opened, every choice in a list of limited height, at the chosen one. */
+function FoldedChoices(props: ChoicesProps) {
+  const { label, choices, chosen } = props;
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const current = choices.find((choice) => choice.name === chosen && choice.state === "ready");
+
+  useEffect(() => {
+    const list = scrollRef.current;
+    const checked = list?.querySelector("input:checked")?.closest("label");
+    if (!open || !list || !checked) return;
+    // Only the list moves; scrollIntoView would move the home screen too.
+    list.scrollTop += checked.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 3;
+  }, [open]);
+
   return (
-    <div className="option-choices" role="radiogroup" aria-label={label}>
+    <div className="option-choices">
+      <button
+        type="button"
+        className="choices-toggle"
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => setOpen(!open)}
+      >
+        <ChevronRight size={14} aria-hidden />
+        <span className="choices-toggle-label">{label}</span>
+        <span className="choices-toggle-value">{current?.title ?? `Show all ${choices.length}`}</span>
+      </button>
+      <div id={listId} ref={scrollRef} className="choices-scroll" hidden={!open}>
+        <ChoiceList {...props} />
+      </div>
+    </div>
+  );
+}
+
+/** Each choice with what it is for; one that cannot run says why. */
+function ChoiceList({ label, group, choices, chosen, onChoose }: ChoicesProps) {
+  return (
+    <div className="choices-list" role="radiogroup" aria-label={label}>
       {choices.map((choice) => {
         const ready = choice.state === "ready";
         return (

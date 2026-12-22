@@ -31,6 +31,8 @@ from tests.experiments.conftest import ScoredStandIn
 from tests.experiments.test_run import CONFIG, FOUND
 
 GEMMA = "gemma-4-31b-it-q4"
+CHECKERS = [GEMMA, "ministral-3-14b-instruct-q4", "qwen3.8-27b-q4"]
+CONFIGS = Path(__file__).parents[2] / "experiments" / "configs"
 
 
 class StandInJudge:
@@ -155,8 +157,9 @@ class TestAnswerProbability:
 
 
 class TestConfig:
-    def test_the_shipped_checker_is_pinned(self):
-        resource = checker_model(GEMMA)
+    @pytest.mark.parametrize("model_id", CHECKERS)
+    def test_a_shipped_checker_is_pinned(self, model_id: str):
+        resource = checker_model(model_id)
         url = resource.files[0].url
         assert url is not None
         assert resource.version in url
@@ -226,9 +229,9 @@ def test_the_error_analysis_refuses_a_checker(resource_root: Path, tmp_path: Pat
         analyse(parse_config(_config()), resource_root=resource_root, cache_dir=tmp_path)
 
 
-@pytest.mark.parametrize("name", ["llm-checker-dev", "llm-checker-smoke"])
+@pytest.mark.parametrize("name", sorted(path.stem for path in CONFIGS.glob("llm-checker-*.toml")))
 def test_the_shipped_configs_read_development_data_only(name: str):
-    path = Path(__file__).parents[2] / f"experiments/configs/{name}.toml"
+    path = CONFIGS / f"{name}.toml"
     text = path.read_text(encoding="utf-8")
     assert 'stage = "dev"' in text
     assert "etest" not in text

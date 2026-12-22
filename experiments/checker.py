@@ -357,7 +357,8 @@ class LlamaJudge:
         import llama_cpp  # pyright: ignore[reportMissingImports]
 
         started = time.perf_counter()
-        prompt = self._format(messages=list(messages)).prompt
+        # The first token is the answer only if the model does not reason before it.
+        prompt = self._format(messages=list(messages), enable_thinking=False).prompt
         tokens = self._llama.tokenize(prompt.encode("utf-8"), add_bos=False, special=True)
         if len(tokens) > CONTEXT_TOKENS:
             msg = f"a question of {len(tokens)} tokens exceeds the window of {CONTEXT_TOKENS}"

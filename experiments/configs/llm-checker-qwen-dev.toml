@@ -1,0 +1,47 @@
+name = "llm-checker-qwen-dev"
+description = """
+Qwen3.8 27B (Alibaba), 4-bit, as a second opinion on the final model's person findings, on
+development data only: the instructions, data and thresholds of llm-checker-dev, which
+ran Gemma 4 31B. Chosen before Gemma's results were seen."""
+stage = "dev"
+seed = 20261010
+resamples = 1000
+types = ["person"]
+compare = [["rules+xlmr|focal-more", "rules+xlmr|focal-more+qwen"]]
+
+[[datasets]]
+id = "cnec-2.0"
+split = "dtest"
+
+[[datasets]]
+id = "uner-sk-snk"
+split = "dev"
+
+[[datasets]]
+id = "wikigoldsk"
+split = "dev"
+
+[[datasets]]
+id = "redact"
+split = "sample"
+
+[systems."rules+xlmr|focal-more"]
+model = ["xlmr-cs-sk-ce-more", "gliner-cs-sk-focal-more"]
+combine = "union"
+
+[systems."rules+xlmr|focal-more+qwen"]
+model = ["xlmr-cs-sk-ce-more", "gliner-cs-sk-focal-more"]
+combine = "union"
+checker = "qwen3.8-27b-q4"
+
+[systems."rules+xlmr|focal-more+qwen@0.1"]
+model = ["xlmr-cs-sk-ce-more", "gliner-cs-sk-focal-more"]
+combine = "union"
+checker = "qwen3.8-27b-q4"
+checker_threshold = 0.1
+
+[systems."rules+xlmr|focal-more+qwen@0.9"]
+model = ["xlmr-cs-sk-ce-more", "gliner-cs-sk-focal-more"]
+combine = "union"
+checker = "qwen3.8-27b-q4"
+checker_threshold = 0.9

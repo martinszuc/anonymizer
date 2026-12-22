@@ -193,6 +193,13 @@ The trial takes any free card and keeps its answers in a cache of its own. The
 real run is pinned to one cluster and uses the shared cache:
 `GPU_MEM=40gb scripts/metacentrum/evaluate.sh experiments/configs/llm-checker-dev.toml`.
 
+A model published without a GGUF file is converted first, on a GPU node, by
+`convert.pbs`, which then runs its config. Its weights are stored by hand with a
+`source.json` naming repository and commit (`scripts/convert_checker.py`). The
+converted model is listed in `trained.json`; give it a resource root of its own,
+whose `data/` and `models/*` link to the main one, because a checkout from before
+the checker refuses a list that names one.
+
 ## The final test
 
 Run once, when the author decided the model was chosen (JOURNAL.md; done on

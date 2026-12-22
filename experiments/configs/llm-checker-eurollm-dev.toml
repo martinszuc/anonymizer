@@ -1,0 +1,48 @@
+name = "llm-checker-eurollm-dev"
+description = """
+EuroLLM 22B (an EU project; lists Czech and Slovak), 4-bit, as a second opinion on the
+final model's person findings, on development data only: the instructions, data and
+thresholds of llm-checker-dev, which ran Gemma 4 31B. Chosen before Gemma's results were
+seen. Converted here (scripts/convert_checker.py); listed in the root's trained.json."""
+stage = "dev"
+seed = 20261010
+resamples = 1000
+types = ["person"]
+compare = [["rules+xlmr|focal-more", "rules+xlmr|focal-more+eurollm"]]
+
+[[datasets]]
+id = "cnec-2.0"
+split = "dtest"
+
+[[datasets]]
+id = "uner-sk-snk"
+split = "dev"
+
+[[datasets]]
+id = "wikigoldsk"
+split = "dev"
+
+[[datasets]]
+id = "redact"
+split = "sample"
+
+[systems."rules+xlmr|focal-more"]
+model = ["xlmr-cs-sk-ce-more", "gliner-cs-sk-focal-more"]
+combine = "union"
+
+[systems."rules+xlmr|focal-more+eurollm"]
+model = ["xlmr-cs-sk-ce-more", "gliner-cs-sk-focal-more"]
+combine = "union"
+checker = "eurollm-22b-instruct-q4"
+
+[systems."rules+xlmr|focal-more+eurollm@0.1"]
+model = ["xlmr-cs-sk-ce-more", "gliner-cs-sk-focal-more"]
+combine = "union"
+checker = "eurollm-22b-instruct-q4"
+checker_threshold = 0.1
+
+[systems."rules+xlmr|focal-more+eurollm@0.9"]
+model = ["xlmr-cs-sk-ce-more", "gliner-cs-sk-focal-more"]
+combine = "union"
+checker = "eurollm-22b-instruct-q4"
+checker_threshold = 0.9

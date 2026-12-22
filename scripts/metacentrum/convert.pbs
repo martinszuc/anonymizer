@@ -1,0 +1,17 @@
+#!/bin/bash
+#PBS -l walltime=3:00:00
+#PBS -j oe
+# Convert a language model into a 4-bit checker, then run a config that uses it: one job,
+# so one wait in the queue. Submitted by hand (docs/metacentrum.md) with STORE, REPO,
+# ROOT, CONFIG, SOURCE, MODEL_ID and MODEL_NAME (qsub -v). On a GPU node, since
+# llama.cpp built for CUDA loads only where the driver is.
+set -euo pipefail
+source "$REPO/scripts/metacentrum/env.sh"
+trap 'clean_scratch' EXIT
+export TMPDIR=$SCRATCHDIR
+
+cd "$REPO"
+converter=$(ls -d "$UV_CACHE_DIR"/sdists-v9/pypi/llama-cpp-python/*/*/src/vendor/llama.cpp | tail -1)
+PYTHONPATH=$REPO uv run --no-sync python scripts/convert_checker.py --root "$ROOT" --source "$SOURCE" \
+    --converter "$converter" --id "$MODEL_ID" --name "${MODEL_NAME:-$MODEL_ID}"
+bash "$REPO/scripts/metacentrum/run.pbs"

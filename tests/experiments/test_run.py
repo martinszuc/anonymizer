@@ -231,6 +231,9 @@ class TestConfig:
             for system in tomllib.loads(path.read_text(encoding="utf-8"))["systems"].values():
                 for seed in system.get("seeds", []):
                     register(tmp_path, trained_entry(id=replicate_id(system["model"], seed)))
+        # A checker converted here instead of downloaded (scripts/convert_checker.py).
+        converted = "eurollm-22b-instruct-q4"
+        register(tmp_path, trained_entry(id=converted, uses=["checker"], engine="llama.cpp"))
         for path in configs:
             assert load_config(path, load_catalog(root=tmp_path)).name == path.stem
 

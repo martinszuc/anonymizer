@@ -292,7 +292,8 @@ A system with `checker = "<catalog id>"` asks a local language model about
 every person finding, in 300 characters of context on each side, and takes out
 those scored under `checker_threshold` (default 0.5). The score is the
 probability of "yes" against "no" as the first token of the answer
-(`checker.py`), so several thresholds read the same cached answers. The results
+(`checker.py`), so several thresholds read the same cached answers. A run stops
+when the model mostly wants to write something else than either. The results
 count, per system and corpus, the false alarms and the real names rejected
 (*Language model check*): the same counts say what only flagging the findings
 would have pointed a reviewer at.

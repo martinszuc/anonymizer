@@ -11,11 +11,13 @@ from anonymizer.core.resources import load_catalog
 from anonymizer.core.types import Document, Entity, EntityType
 
 from experiments.checker import (
+    ANSWERS_JUDGED,
     CONTEXT_CHARACTERS,
     Checker,
     CheckerTally,
     Opinion,
     answer_probability,
+    answer_tokens,
     checker_model,
     judge_loader,
     question,
@@ -38,14 +40,15 @@ CONFIGS = Path(__file__).parents[2] / "experiments" / "configs"
 class StandInJudge:
     """Doubts the marked passages it is given, believes every other."""
 
-    def __init__(self, doubted: dict[str, float]) -> None:
+    def __init__(self, doubted: dict[str, float], answered: float = 0.99) -> None:
         self.doubted = doubted
+        self.answered = answered
         self.asked: list[str] = []
 
     def ask(self, messages: Sequence[dict[str, str]]) -> Opinion:
         marked = messages[-1]["content"].split("[[")[1].split("]]")[0]
         self.asked.append(marked)
-        return Opinion(self.doubted.get(marked, 0.95), 0.99, 0.5)
+        return Opinion(self.doubted.get(marked, 0.95), self.answered, 0.5)
 
 
 def _person(text: str, value: str) -> Entity:
@@ -138,6 +141,60 @@ class TestCheck:
         Checker(refuse, PredictionCache(path)).check(again, [], 0.5, tally)
         assert again.entities == []
         assert tally.seconds == 0.5  # what the answer cost when it was computed
+
+
+class TestUnusableAnswers:
+    def _check(self, path: Path, answered: float, findings: int) -> None:
+        names = [f"Osoba{number}" for number in range(findings)]
+        document = _document(" ".join(f"{name}." for name in names), *(f"{n}." for n in names))
+        _checker(StandInJudge({}, answered), path).check(document, [], 0.5, CheckerTally())
+
+    def test_a_model_answering_something_else_stops_the_run(self, tmp_path: Path):
+        path = tmp_path / "c.json"
+        with pytest.raises(ValueError, match="scores mean nothing"):
+            self._check(path, 1e-5, ANSWERS_JUDGED)
+        assert not path.exists()
+
+    @pytest.mark.parametrize(("answered", "findings"), [(1e-5, ANSWERS_JUDGED - 1), (0.9, 40)])
+    def test_a_few_odd_answers_or_clear_ones_do_not(
+        self, tmp_path: Path, answered: float, findings: int
+    ):
+        self._check(tmp_path / "c.json", answered, findings)
+
+
+class TestAnswerTokens:
+    PROMPT = "Q\n"
+
+    def _tokenizer(self, vocabulary: dict[str, int], *, leading_space: bool) -> Any:
+        """Longest match first; unknown characters become tokens of their own."""
+
+        def tokenize(text: str) -> list[int]:
+            rest = f" {text}" if leading_space else text
+            tokens = []
+            while rest:
+                piece = next(
+                    (p for p in sorted(vocabulary, key=len, reverse=True) if rest.startswith(p)),
+                    rest[0],
+                )
+                tokens.append(vocabulary.get(piece, 1000 + ord(piece[0])))
+                rest = rest[len(piece) :]
+            return tokens
+
+        return tokenize
+
+    def test_finds_the_token_written_after_a_line_break(self):
+        tokenize = self._tokenizer({" yes": 1, "yes": 2, " Yes": 3, "Yes": 4}, leading_space=True)
+        assert tokenize("yes") == [1]  # on its own it is the other token
+        assert answer_tokens(tokenize, self.PROMPT, "yes") == [1, 2, 3, 4]
+
+    def test_a_tokenizer_without_the_added_space(self):
+        tokenize = self._tokenizer({" yes": 1, "yes": 2}, leading_space=False)
+        assert answer_tokens(tokenize, self.PROMPT, "yes") == [1, 2]
+
+    def test_a_token_found_only_on_its_own_is_not_enough(self):
+        tokenize = self._tokenizer({"  yes": 1}, leading_space=True)
+        with pytest.raises(ValueError, match="no single token"):
+            answer_tokens(tokenize, self.PROMPT, "yes")
 
 
 class TestAnswerProbability:

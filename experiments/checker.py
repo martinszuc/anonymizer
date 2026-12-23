@@ -23,6 +23,7 @@ import functools
 import hashlib
 import json
 import math
+import statistics
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -44,6 +45,12 @@ CONTEXT_CHARACTERS = 300
 
 CONTEXT_TOKENS = 2048
 """The model's window; the question and its context take a few hundred tokens."""
+
+LEAST_ANSWERED = 0.5
+"""The median `Opinion.answered` under which a model's scores are refused."""
+
+ANSWERS_JUDGED = 20
+"""Findings seen before `LEAST_ANSWERED` applies, so that one odd answer stops nothing."""
 
 INSTRUCTIONS = """\
 You check the output of a tool that looks for names of people in Czech and Slovak documents.
@@ -152,6 +159,7 @@ class Checker:
         self.cache = cache
         self.hits = 0
         self.misses = 0
+        self._answered: list[float] = []
 
     def opinion(self, page_text: str, start: int, end: int) -> Opinion:
         """Return the model's opinion on a span of a page."""
@@ -179,6 +187,9 @@ class Checker:
             gold: Its expected spans, used only to count (never shown to the model).
             threshold: The lowest score a finding keeps its place with.
             tally: Where the outcome is counted.
+
+        Raises:
+            ValueError: If the model mostly answers something else than yes or no.
         """
         names = [entity for entity in gold if _is_person(entity)]
         kept: list[Entity] = []
@@ -188,13 +199,27 @@ class Checker:
                 continue
             start, end = entity.span
             opinion = self.opinion(document.pages[entity.page_index].text, start, end)
+            self._answered.append(opinion.answered)
             keep = opinion.score >= threshold
             tally.add(opinion, real=any(_overlap(entity, name) for name in names), kept=keep)
             if keep:
                 kept.append(entity)
         document.entities = kept
+        self._refuse_unanswered()
         # Answers are slow: a run stopped part way keeps those it has.
         self.cache.save()
+
+    def _refuse_unanswered(self) -> None:
+        """Stop when the scores rest on almost nothing: they would read as a poor model."""
+        if len(self._answered) < ANSWERS_JUDGED:
+            return
+        median = statistics.median(self._answered)
+        if median < LEAST_ANSWERED:
+            msg = (
+                f"the checker gives yes and no together a median probability of {median:.2g}, "
+                "so its scores mean nothing; check its answer tokens, then clear its cached answers"
+            )
+            raise ValueError(msg)
 
 
 def _is_person(entity: Entity) -> bool:
@@ -330,23 +355,19 @@ class LlamaJudge:
             eos_token=self._piece(self._llama.token_eos()),
             bos_token=self._piece(self._llama.token_bos()),
         )
-        self._yes = self._answer_tokens("yes")
-        self._no = self._answer_tokens("no")
+        prompt = self._prompt([{"role": "user", "content": "?"}])
+        self._yes = answer_tokens(self._tokenize, prompt, "yes")
+        self._no = answer_tokens(self._tokenize, prompt, "no")
 
     def _piece(self, token: int) -> str:
         return self._llama.detokenize([token], special=True).decode("utf-8")
 
-    def _answer_tokens(self, word: str) -> list[int]:
-        """The tokens starting an answer with a word: as it is, capitalised, after a space."""
-        tokens = set()
-        for form in (word, word.capitalize(), f" {word}", f" {word.capitalize()}"):
-            encoded = self._llama.tokenize(form.encode("utf-8"), add_bos=False, special=False)
-            if len(encoded) == 1:
-                tokens.add(encoded[0])
-        if not tokens:
-            msg = f"the model has no single token for {word!r}"
-            raise ValueError(msg)
-        return sorted(tokens)
+    def _prompt(self, messages: Sequence[Message]) -> str:
+        # The first token is the answer only if the model does not reason before it.
+        return self._format(messages=list(messages), enable_thinking=False).prompt
+
+    def _tokenize(self, text: str) -> list[int]:
+        return self._llama.tokenize(text.encode("utf-8"), add_bos=False, special=True)
 
     def ask(self, messages: Sequence[Message]) -> Opinion:
         """Return how likely the model is to answer yes rather than no.
@@ -357,9 +378,7 @@ class LlamaJudge:
         import llama_cpp  # pyright: ignore[reportMissingImports]
 
         started = time.perf_counter()
-        # The first token is the answer only if the model does not reason before it.
-        prompt = self._format(messages=list(messages), enable_thinking=False).prompt
-        tokens = self._llama.tokenize(prompt.encode("utf-8"), add_bos=False, special=True)
+        tokens = self._tokenize(self._prompt(messages))
         if len(tokens) > CONTEXT_TOKENS:
             msg = f"a question of {len(tokens)} tokens exceeds the window of {CONTEXT_TOKENS}"
             raise ValueError(msg)
@@ -369,6 +388,37 @@ class LlamaJudge:
         logits = [float(raw[index]) for index in range(self._llama.n_vocab())]
         score, answered = answer_probability(logits, self._yes, self._no)
         return Opinion(score, answered, round(time.perf_counter() - started, 3))
+
+
+def answer_tokens(tokenize: Callable[[str], list[int]], prompt: str, word: str) -> list[int]:
+    """Return the tokens that answer a prompt with a word: as it is, capitalised, after a space.
+
+    Each form is tokenized on its own and behind the prompt. A SentencePiece
+    tokenizer puts a space before a text's first word, so on its own "yes" becomes
+    another token than the one the model writes after a line break.
+
+    Args:
+        tokenize: Returns the tokens of a text.
+        prompt: A formatted prompt, ending where the answer begins.
+        word: The answer.
+
+    Raises:
+        ValueError: If no form is a single token behind the prompt.
+    """
+    before = tokenize(prompt)
+    alone: set[int] = set()
+    in_place: set[int] = set()
+    for form in (word, word.capitalize(), f" {word}", f" {word.capitalize()}"):
+        encoded = tokenize(form)
+        if len(encoded) == 1:
+            alone.add(encoded[0])
+        whole = tokenize(prompt + form)
+        if whole[:-1] == before:
+            in_place.add(whole[-1])
+    if not in_place:
+        msg = f"the model has no single token for the answer {word!r}"
+        raise ValueError(msg)
+    return sorted(alone | in_place)
 
 
 def answer_probability(
